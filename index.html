@@ -71,7 +71,6 @@ button{cursor:pointer}
 <canvas id="game"></canvas>
 <canvas id="minimapCanvas" width="150" height="150"></canvas>
 
-<!-- HP бар слева сверху, карта под ним -->
 <div id="ui">
 <div class="panel hpPanel">
 <div>❤️ HP: <span id="hpText">100</span></div>
@@ -81,22 +80,15 @@ button{cursor:pointer}
 </div>
 <button id="pause" type="button" aria-label="Пауза">Ⅱ</button>
 
-<!-- Таблица лидеров -->
 <div id="leaderboard">
 <h3>🏆 ТОП ИГРОКОВ</h3>
 <div id="lbList"></div>
 </div>
 
-<!-- Список игроков в лобби -->
 <div id="playerList"></div>
-
-<!-- Статус соединения -->
 <div id="connStatus" class="offline">○ оффлайн</div>
-
-<!-- Индикатор волны -->
 <div id="waveInfo"></div>
 
-<!-- Ввод имени -->
 <div id="nameInput">
 <div style="color:#ff414b;font-size:20px;font-weight:bold;margin-bottom:8px">ВВЕДИ НИК</div>
 <input id="nickInput" maxlength="16" placeholder="Мелстрой228" autocomplete="off">
@@ -118,7 +110,6 @@ button{cursor:pointer}
 </div>
 </div>
 
-<!-- Подключение Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
   import { getDatabase, ref, set, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
@@ -696,7 +687,6 @@ function draw(){
   const icons={chekushka:'🍾',cat:'🐈',mamaBird:'🐦',speed:'⚡',heal:'❤️',shield:'🛡️',xp:'⭐',fan:'🌀'};
   for(let q of g.pickups){
     ctx.save();ctx.translate(q.x,q.y+Math.sin(q.phase)*5);
-    ctx.shadowColor='#ffdc52';ctx.shadowBlur=18;
     if(q.type==='hat'&&hatSprite.complete)ctx.drawImage(hatSprite,-17,-20,34,40);
     else{ctx.font='30px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icons[q.type]||'⭐',0,0)}
     ctx.restore()
@@ -708,7 +698,6 @@ function draw(){
       for(let k=0;k<count;k++){
         const a=w.a+k*Math.PI*2/count,x=p.x+Math.cos(a)*radius,y=p.y+Math.sin(a)*radius;
         ctx.save();ctx.translate(x,y);ctx.rotate(a+Math.PI/2);
-        ctx.shadowColor='#d58aa8';ctx.shadowBlur=15;
         if(hatSprite.complete&&hatSprite.naturalWidth)ctx.drawImage(hatSprite,-18,-21,36,42);
         ctx.restore()
       }
@@ -720,8 +709,8 @@ function draw(){
     ctx.font='19px Arial';ctx.fillText('🐦',p.x+Math.cos(a)*43,p.y+Math.sin(a)*43)
   }
   for(let b of g.bullets){
-    ctx.fillStyle=b.c;ctx.shadowColor=b.c;ctx.shadowBlur=12;
-    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0
+    ctx.fillStyle=b.c;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
   }
   for(let e of g.enemies){
     ctx.save();ctx.translate(e.x,e.y);
@@ -797,8 +786,7 @@ function draw(){
   let bob=Math.sin(g.time*9)*2;
   if(p.inv>0&&Math.floor(p.inv*18)%2===0)ctx.globalAlpha=.35;
   if(sprite.complete&&sprite.naturalWidth){
-    ctx.filter=p.hp/p.maxHp<.5?'saturate(3) sepia(1) hue-rotate(310deg) saturate(3)':'none';
-    ctx.drawImage(sprite,-30,-43+bob,60,70);ctx.filter='none'
+    ctx.drawImage(sprite,-30,-43+bob,60,70);
   }else{
     ctx.fillStyle=p.hp/p.maxHp<.5?'#d52b35':'#267bbd';
     ctx.beginPath();ctx.ellipse(0,5,25,15,0,0,Math.PI*2);ctx.fill();
@@ -835,4 +823,4 @@ function loop(t){
 });
 </script>
 </body>
-  </html>
+</html>
