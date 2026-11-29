@@ -311,7 +311,7 @@ function startGame(mode){
     enemies:[],bullets:[],pickups:[],particles:[],texts:[],bosses:[],
     weapons:[{type:'hat',count:1,a:0}],cat:null,birds:0,time:0,kills:0,level:1,spawn:0,
     cam:{x:0,y:0},shake:0,fireCd:0,
-    wave:1, waveTimer:0, waveActive:false, waveEnemies:0
+    wave:1, waveTimer:0, waveActive:false, waveEnemies:0, spawnQueue:0
   };
   
   if (mode === 'multi') {
@@ -332,22 +332,17 @@ function startGame(mode){
 function startWave() {
   game.waveActive = true;
   game.waveEnemies = 5 + game.wave * 3;
+  game.spawnQueue = game.waveEnemies;
   game.enemies = [];
+  game.bosses = [];
   const info = $('waveInfo');
   info.textContent = `ВОЛНА ${game.wave}`;
   info.classList.add('show');
   setTimeout(()=>info.classList.remove('show'), 2000);
   
-  for (let i=0; i<game.waveEnemies; i++) {
-    setTimeout(() => {
-      if (running && game.mode === 'solo') spawnEnemy();
-    }, i * 300);
-  }
-  
+  // Если 5-я волна, сразу спавним босса
   if (game.wave % 5 === 0) {
-    setTimeout(() => {
-      if (running && game.mode === 'solo') spawnBoss();
-    }, 1500);
+    spawnBoss();
   }
 }
 
@@ -422,11 +417,18 @@ function update(dt){
   g.cam.x+=(p.x-g.cam.x)*Math.min(1,dt*7);g.cam.y+=(p.y-g.cam.y)*Math.min(1,dt*7);
 
   if (g.mode === 'solo') {
-    if (g.waveActive && g.enemies.length === 0 && g.bosses.length === 0) {
+    // Спавн врагов из очереди
+    if (g.spawnQueue > 0 && g.enemies.length < 10) {
+      g.spawnQueue--;
+      spawnEnemy();
+    }
+
+    // Проверка на завершение волны (учитываем очередь)
+    if (g.waveActive && g.enemies.length === 0 && g.bosses.length === 0 && g.spawnQueue === 0) {
       g.waveActive = false;
       g.waveTimer = 5;
       const info = $('waveInfo');
-      info.textContent = `ВОЛНА ${g.wave}`;
+      info.textContent = `ВОЛНА ${g.wave} ПРОЙДЕНА! +HP`;
       p.hp = Math.min(p.maxHp, p.hp + 30);
       info.classList.add('show');
       setTimeout(()=>info.classList.remove('show'), 2000);
@@ -469,7 +471,6 @@ function update(dt){
       }
     }
   }
-  // Применяем собранный урон
   for (const [enemy, dmg] of hatDamage) {
     enemy.hp -= dmg;
   }
