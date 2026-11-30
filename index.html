@@ -192,7 +192,7 @@ function startGame(mode){
   if(playerName==='Игрок')playerName='Мелстрой'+Math.floor(Math.random()*1000);
 
   game={
-    mode,p:{x:0,y:0,r:23,hp:100,maxHp:100,speed:245,inv:0,face:0,hatSpeed:1,boost:0},
+    mode,p:{x:0,y:0,r:23,hp:100,maxHp:100,speed:245,inv:0,face:0,hatSpeed:1,boost:0,shield:0},
     enemies:[],bullets:[],pickups:[],particles:[],texts:[],bosses:[],
     weapons:[{type:'hat',count:1,a:0}],cat:null,time:0,kills:0,
     cam:{x:0,y:0},shake:0,wave:1,waveTimer:0,waveActive:false,spawnQueue:0
@@ -230,8 +230,7 @@ function update(dt){
   let l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
   const boostMultiplier=p.boost>0?1.5:1;
   p.x+=dx*p.speed*dt*boostMultiplier;p.y+=dy*p.speed*dt*boostMultiplier;
-  p.face=Math.atan2(dy,dx);p.inv=Math.max(0,p.inv-dt);p.boost=Math.max(0,p.boost-dt);
-  p.hatSpeed=Math.max(1,p.hatSpeed-dt*0.1);
+  p.face=Math.atan2(dy,dx);p.inv=Math.max(0,p.inv-dt);
   g.cam.x+=(p.x-g.cam.x)*Math.min(1,dt*7);g.cam.y+=(p.y-g.cam.y)*Math.min(1,dt*7);
 
   if(g.mode==='solo'){
@@ -258,18 +257,29 @@ function update(dt){
     }
   }
 
-  // Котость
+  // Котость (прокачка)
   if(g.cat){
     let c=g.cat;
     c.x+=(p.x-55-c.x)*Math.min(1,dt*4);c.y+=(p.y+48-c.y)*Math.min(1,dt*4);
     c.cd-=dt;
     if(c.cd<=0){
-      c.cd=Math.max(.55,2.4-(c.level-1)*.22);
-      let best=null,bd=620;
+      const lvl = Math.min(10, c.level);
+      c.cd = Math.max(0.3, 1.5 - (lvl-1)*0.12);
+      let best=null,bd=800;
       for(const e of [...g.enemies,...g.bosses]){let d=dist(c,e);if(d<bd){bd=d;best=e}}
       if(best){
         const a=Math.atan2(best.y-c.y,best.x-c.x);
-        g.bullets.push({x:c.x,y:c.y,vx:Math.cos(a)*480,vy:Math.sin(a)*480,t:1.4,d:2+(c.level-1)*1.5,r:6});
+        const bulletDmg = 2 + (lvl-1)*2.5;
+        const bulletSpeed = 500 + lvl*30;
+        
+        if (lvl >= 3) {
+          for (let i = -1; i <= 1; i++) {
+            const spreadA = a + i * 0.15;
+            g.bullets.push({x:c.x,y:c.y,vx:Math.cos(spreadA)*bulletSpeed,vy:Math.sin(spreadA)*bulletSpeed,t:1.4,d:bulletDmg,r:6});
+          }
+        } else {
+          g.bullets.push({x:c.x,y:c.y,vx:Math.cos(a)*bulletSpeed,vy:Math.sin(a)*bulletSpeed,t:1.4,d:bulletDmg,r:6});
+        }
       }
     }
   }
@@ -278,13 +288,21 @@ function update(dt){
   for(const e of g.enemies){
     let d=dist(e,p)||1;
     e.x+=(p.x-e.x)/d*e.spd*dt;e.y+=(p.y-e.y)/d*e.spd*dt;
-    if(d<e.r+p.r&&p.inv<=0){p.hp-=e.dmg;p.inv=0.5;playMeme('hurt')}
+    if(d<e.r+p.r&&p.inv<=0){
+      let dmg = e.dmg;
+      if(p.shield > 0) {
+        let absorbed = Math.min(p.shield, dmg);
+        p.shield -= absorbed;
+        dmg -= absorbed;
+      }
+      if(dmg > 0) { p.hp-=dmg; playMeme('hurt'); }
+      p.inv=0.5;
+    }
   }
   g.enemies=g.enemies.filter(e=>{
     if(e.hp<=0){
       g.kills++;
-      // ДРОП С ШАНСОМ 25%
-      if(Math.random()<0.25){
+      if(Math.random()<0.5){
         const types=['hat','heal','shield','fan','cat','speed'];
         const type=types[Math.floor(Math.random()*types.length)];
         spawnPickup(e.x,e.y,type);
@@ -300,7 +318,16 @@ function update(dt){
     b.x+=(p.x-b.x)/d*b.spd*dt;b.y+=(p.y-b.y)/d*b.spd*dt;
     b.shootCd-=dt;
     if(b.shootCd<=0&&d<500){b.shootCd=1.5;const a=Math.atan2(p.y-b.y,p.x-b.x);g.bullets.push({x:b.x,y:b.y,vx:Math.cos(a)*300,vy:Math.sin(a)*300,t:2,d:10,r:8})}
-    if(d<b.r+p.r&&p.inv<=0){p.hp-=b.dmg;p.inv=0.8;playMeme('hurt')}
+    if(d<b.r+p.r&&p.inv<=0){
+      let dmg = b.dmg;
+      if(p.shield > 0) {
+        let absorbed = Math.min(p.shield, dmg);
+        p.shield -= absorbed;
+        dmg -= absorbed;
+      }
+      if(dmg > 0) { p.hp-=dmg; playMeme('hurt'); }
+      p.inv=0.8;
+    }
   }
   g.bosses=g.bosses.filter(b=>{
     if(b.hp<=0){
@@ -330,6 +357,13 @@ function update(dt){
 
   // Частицы
   for(let i=g.particles.length-1;i>=0;i--){g.particles[i].t-=dt;if(g.particles[i].t<=0)g.particles.splice(i,1)}
+
+  // Тексты
+  for(let i=g.texts.length-1;i>=0;i--){
+    g.texts[i].t -= dt;
+    if(g.texts[i].t <= 0) g.texts.splice(i, 1);
+  }
+  
   g.shake=Math.max(0,g.shake-dt*25);
 
   syncState(performance.now());
@@ -343,13 +377,13 @@ function collect(q){
   const g=game,p=g.p;
   if(q.type==='hat'){let w=g.weapons[0];w.count=Math.min(30,w.count+1);text(q.x,q.y,'ШЛЯПА +1','#e9a8bd');playMeme('pick')}
   else if(q.type==='heal'){p.hp=Math.min(p.maxHp,p.hp+25);text(q.x,q.y,'+HP','#8f8');playMeme('heal')}
-  else if(q.type==='shield'){text(q.x,q.y,'ЩИТ','#7bdcff');playMeme('pick')}
-  else if(q.type==='fan'){p.hatSpeed=2.5;text(q.x,q.y,'ВЕНТИЛЯТОР x2.5','#8cf');playMeme('pick')}
-  else if(q.type==='cat'){if(g.cat)g.cat.level++;else g.cat={x:p.x,y:p.y,level:1,cd:1.5};text(q.x,q.y,'КОТОСТЬ','#ffc45c');playMeme('pick')}
-  else if(q.type==='speed'){p.boost=10;text(q.x,q.y,'БУСТ','#ffe66b');playMeme('pick')}
+  else if(q.type==='shield'){p.shield=(p.shield||0)+30;text(q.x,q.y,'+ЗАЩИТА (всего: '+p.shield+')','#7bdcff');playMeme('pick')}
+  else if(q.type==='fan'){p.hatSpeed += 0.5;text(q.x,q.y,'ВЕНТИЛЯТОР (скорость: '+p.hatSpeed.toFixed(1)+')','#8cf');playMeme('pick')}
+  else if(q.type==='cat'){if(g.cat)g.cat.level=Math.min(10,g.cat.level+1);else g.cat={x:p.x,y:p.y,level:1,cd:1.5};text(q.x,q.y,'КОТОСТЬ LVL '+(g.cat?g.cat.level:1),'#ffc45c');playMeme('pick')}
+  else if(q.type==='speed'){p.speed=Math.min(400,p.speed+15);text(q.x,q.y,'+СКОРОСТЬ','#ffe66b');playMeme('pick')}
 }
 
-function text(x,y,s,c='#fff'){game.texts.push({x,y,s,c,t:1})}
+function text(x,y,s,c='#fff'){game.texts.push({x,y,s,c,t:1.5})}
 
 function updateUI(){
   const p=game.p;
@@ -459,7 +493,13 @@ function draw(){
   ctx.fillStyle='#fff';ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText(playerName,p.x,p.y-p.r-15);
 
   // Тексты
-  for(const z of g.texts){ctx.globalAlpha=Math.max(0,z.t);ctx.fillStyle=z.c;ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.fillText(z.s,z.x,z.y)}
+  for(const z of g.texts){
+    ctx.globalAlpha=Math.max(0, z.t / 1.5);
+    ctx.fillStyle=z.c;
+    ctx.font='bold 16px Arial';
+    ctx.textAlign='center';
+    ctx.fillText(z.s, z.x, z.y - (1.5 - z.t) * 20);
+  }
   ctx.globalAlpha=1;
   ctx.restore();
   drawMinimap();
